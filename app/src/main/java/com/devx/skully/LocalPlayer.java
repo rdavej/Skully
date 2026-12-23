@@ -1,0 +1,220 @@
+package com.devx.skully;
+
+import android.Manifest;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.media.audiofx.Visualizer;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.support.v4.media.MediaMetadataCompat;
+import android.support.v4.media.session.MediaSessionCompat;
+import android.support.v4.media.session.PlaybackStateCompat;
+
+import androidx.core.app.NotificationCompat;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+
+/** Plays his own uploaded songs, with the screen off too: lock screen and earbud controls, and the live visualiser. */
+public class LocalPlayer extends Service {
+    interface Listener { void onLocal(String json); void onViz(float[] levels); }
+    static Listener listener;
+    static LocalPlayer self;
+
+    private MediaPlayer mp;
+    private MediaSessionCompat session;
+    private Visualizer viz;
+    private AudioManager am;
+    private AudioFocusRequest focus;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private JSONArray queue = new JSONArray();
+    private int index = -1;
+    private boolean repeat, shuffle;
+    private static final String CH = "skully_play";
+
+    static void command(android.content.Context c, String action, String arg) {
+        Intent i = new Intent(c, LocalPlayer.class).setAction(action).putExtra("arg", arg == null ? "" : arg);
+        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+    }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        self = this;
+        am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(CH, "Playing", NotificationManager.IMPORTANCE_LOW));
+        session = new MediaSessionCompat(this, "Skully");
+        session.setCallback(new MediaSessionCompat.Callback() {
+            @Override public void onPlay() { resume(); }
+            @Override public void onPause() { pause(); }
+            @Override public void onSkipToNext() { skip(1); }
+            @Override public void onSkipToPrevious() { skip(-1); }
+            @Override public void onSeekTo(long pos) { if (mp != null) { mp.seekTo((int) pos); report(); } }
+            @Override public void onStop() { stopAll(); }
+        });
+        session.setActive(true);
+    }
+
+    @Override public int onStartCommand(Intent i, int flags, int id) {
+        foreground(true);
+        String a = i == null ? "" : String.valueOf(i.getAction()), arg = i == null ? "" : i.getStringExtra("arg");
+        try {
+            switch (a) {
+                case "play": { JSONObject j = new JSONObject(arg); queue = j.getJSONArray("ids"); start(j.optInt("index", 0)); break; }
+                case "pause": pause(); break;
+                case "resume": resume(); break;
+                case "next": skip(1); break;
+                case "prev": skip(-1); break;
+                case "seek": if (mp != null) { mp.seekTo(Integer.parseInt(arg)); report(); } break;
+                case "shuffle": shuffle = "1".equals(arg); report(); break;
+                case "repeat": repeat = "1".equals(arg); report(); break;
+                case "stop": stopAll(); break;
+                default: break;
+            }
+        } catch (Exception e) { report(); }
+        return START_NOT_STICKY;
+    }
+
+    private JSONObject current() { return index < 0 || index >= queue.length() ? null : Uploads.find(this, queue.optString(index)); }
+
+    private void start(int i) {
+        release();
+        index = i;
+        JSONObject s = current();
+        if (s == null) { stopAll(); return; }
+        try {
+            mp = new MediaPlayer();
+            mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
+            mp.setDataSource(new File(Uploads.dir(this), s.optString("file")).getAbsolutePath());
+            mp.setOnCompletionListener(m -> { if (repeat) { mp.seekTo(0); mp.start(); report(); } else skip(1); });
+            mp.prepare();
+            if (!askFocus()) return;
+            mp.start();
+            visualiser();
+        } catch (Exception e) { release(); }
+        meta(s); report(); tick();
+    }
+
+    private boolean askFocus() {
+        focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setOnAudioFocusChangeListener(ch -> { if (ch == AudioManager.AUDIOFOCUS_LOSS || ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause(); })
+                .build();
+        return am.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+    }
+
+    void pause() { if (mp != null && mp.isPlaying()) mp.pause(); report(); }
+    void resume() { if (mp != null && !mp.isPlaying() && askFocus()) { mp.start(); tick(); } else if (mp == null && current() != null) start(index); report(); }
+
+    private void skip(int d) {
+        int n = queue.length();
+        if (n == 0) { stopAll(); return; }
+        if (d < 0 && mp != null && mp.getCurrentPosition() > 3000) { mp.seekTo(0); report(); return; }
+        int next = shuffle ? (int) (Math.random() * n) : index + d;
+        if (next >= n) { pause(); if (mp != null) mp.seekTo(0); report(); return; }   // end of the list: stop on the last song
+        start(Math.max(0, next));
+    }
+
+    private void stopAll() {
+        release(); index = -1; report();
+        if (focus != null) am.abandonAudioFocusRequest(focus);
+        foreground(false); stopSelf();
+    }
+
+    private void release() {
+        try { if (viz != null) { viz.setEnabled(false); viz.release(); } } catch (Exception ignored) { }
+        viz = null;
+        try { if (mp != null) mp.release(); } catch (Exception ignored) { }
+        mp = null;
+    }
+
+    private void visualiser() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
+        try {
+            viz = new Visualizer(mp.getAudioSessionId());
+            viz.setCaptureSize(Visualizer.getCaptureSizeRange()[1] >= 512 ? 512 : Visualizer.getCaptureSizeRange()[1]);
+            viz.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
+                @Override public void onWaveFormDataCapture(Visualizer v, byte[] w, int r) { }
+                @Override public void onFftDataCapture(Visualizer v, byte[] fft, int r) {
+                    if (listener == null) return;
+                    float[] out = new float[48]; int bins = fft.length / 2;
+                    for (int k = 0; k < 48; k++) {
+                        int b = 1 + (int) Math.floor(Math.pow((k + 1) / 48.0, 2.0) * (bins - 2));
+                        float re = fft[2 * b], im = fft[2 * b + 1];
+                        out[k] = (float) Math.min(1.0, Math.log10(1 + Math.hypot(re, im)) / 2.1);
+                    }
+                    listener.onViz(out);
+                }
+            }, Math.min(Visualizer.getMaxCaptureRate(), 20000), false, true);
+            viz.setEnabled(true);
+        } catch (Exception e) { viz = null; }
+    }
+
+    private void tick() {
+        h.removeCallbacksAndMessages(null);
+        h.postDelayed(new Runnable() { @Override public void run() { if (mp != null && mp.isPlaying()) { report(); h.postDelayed(this, 1000); } } }, 1000);
+    }
+
+    private void meta(JSONObject s) {
+        session.setMetadata(new MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, s.optString("title"))
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, s.optString("artist"))
+                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, s.optLong("dur")).build());
+    }
+
+    private void report() {
+        boolean playing = mp != null && mp.isPlaying();
+        long pos = 0;
+        try { pos = mp == null ? 0 : mp.getCurrentPosition(); } catch (Exception ignored) { }
+        session.setPlaybackState(new PlaybackStateCompat.Builder()
+                .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_PLAY_PAUSE
+                        | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS | PlaybackStateCompat.ACTION_SEEK_TO | PlaybackStateCompat.ACTION_STOP)
+                .setState(playing ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED, pos, 1f).build());
+        JSONObject s = current();
+        if (s != null) foreground(true);
+        if (listener != null) {
+            try {
+                listener.onLocal(new JSONObject().put("id", s == null ? "" : s.optString("id")).put("pos", pos)
+                        .put("paused", !playing).put("repeat", repeat).put("shuffle", shuffle).put("index", index).toString());
+            } catch (Exception ignored) { }
+        }
+    }
+
+    private void foreground(boolean on) {
+        if (!on) { stopForeground(STOP_FOREGROUND_REMOVE); return; }
+        JSONObject s = current();
+        boolean playing = mp != null && mp.isPlaying();
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CH)
+                .setSmallIcon(R.drawable.ic_note).setContentIntent(open).setOnlyAlertOnce(true).setOngoing(playing)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setContentTitle(s == null ? "Skully" : s.optString("title")).setContentText(s == null ? "" : s.optString("artist"))
+                .addAction(android.R.drawable.ic_media_previous, "Previous", act("prev", 1))
+                .addAction(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, playing ? "Pause" : "Play", act(playing ? "pause" : "resume", 2))
+                .addAction(android.R.drawable.ic_media_next, "Next", act("next", 3))
+                .setStyle(new androidx.media.app.NotificationCompat.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
+        Notification n = b.build();
+        if (Build.VERSION.SDK_INT >= 29) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(7, n);
+    }
+
+    private PendingIntent act(String a, int rc) {
+        return PendingIntent.getService(this, rc, new Intent(this, LocalPlayer.class).setAction(a), PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    @Override public void onDestroy() { release(); session.release(); h.removeCallbacksAndMessages(null); self = null; super.onDestroy(); }
+}

@@ -1,0 +1,41 @@
+plugins { id 'com.android.application' }
+
+// Skully by DevX: Rajeev's own music app. Spotify-first (plays through the Spotify app), plus his own uploaded songs.
+// Built by .github/workflows/build.yml, which downloads Spotify's App Remote library into app/libs and signs the app.
+android {
+    namespace 'com.devx.skully'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.devx.skully'
+        minSdk 26
+        targetSdk 34
+        versionCode((System.getenv('VERSION_CODE') ?: '1').toInteger())
+        versionName(System.getenv('VERSION_NAME') ?: '1.0')
+        // not secret: Spotify's phone login (PKCE) needs no password in the app
+        buildConfigField 'String', 'SPOTIFY_CLIENT_ID', "\"${project.findProperty('spotifyClientId') ?: ''}\""
+        buildConfigField 'String', 'REPO', '"rdavej/skully"'
+        manifestPlaceholders = [redirectSchemeName: 'skully', redirectHostName: 'callback']
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('SIGN_FILE') ?: 'none.jks')
+            storePassword System.getenv('SIGN_PW') ?: ''
+            keyAlias 'skully'
+            keyPassword System.getenv('SIGN_PW') ?: ''
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.release }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+dependencies {
+    implementation fileTree(dir: 'libs', include: ['*.aar'])   // Spotify App Remote (downloaded by the build)
+    implementation 'com.google.code.gson:gson:2.10.1'          // needed by App Remote
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'androidx.media:media:1.7.0'
+    implementation 'androidx.core:core:1.13.1'
+}
