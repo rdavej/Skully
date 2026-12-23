@@ -116,10 +116,20 @@ public class LocalPlayer extends Service {
         meta(s); report(); tick();
     }
 
+    // ONE sound request for the whole time we play. (A new request per song made Android tell the old one it lost
+    // the sound, and that paused the song that had just started: only the first song ever played.)
+    private boolean pausedByOthers;
     private boolean askFocus() {
-        focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setOnAudioFocusChangeListener(ch -> { if (ch == AudioManager.AUDIOFOCUS_LOSS || ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause(); })
-                .build();
+        if (focus == null) {
+            focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    .setOnAudioFocusChangeListener(ch -> {
+                        if (ch == AudioManager.AUDIOFOCUS_LOSS) { pausedByOthers = false; pause(); }
+                        else if (ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) { pausedByOthers = mp != null && mp.isPlaying(); pause(); }   // a call, a voice note
+                        else if (ch == AudioManager.AUDIOFOCUS_GAIN && pausedByOthers) { pausedByOthers = false; if (mp != null) { mp.start(); report(); tick(); } }
+                    }, h)
+                    .build();
+        }
         return am.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
     }
 
@@ -141,7 +151,7 @@ public class LocalPlayer extends Service {
 
     private void stopAll() {
         release(); index = -1; report();
-        if (focus != null) am.abandonAudioFocusRequest(focus);
+        if (focus != null) { am.abandonAudioFocusRequest(focus); focus = null; }
         foreground(false); stopSelf();
     }
 
