@@ -407,6 +407,7 @@ const IC={play:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentCol
 const SPI="<svg height=\"13\" aria-hidden=\"true\" style=\"vertical-align:-2px;flex:none\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 236.05 225.25\"><path fill=\"#fff\" d=\"m122.37,3.31C61.99.91,11.1,47.91,8.71,108.29c-2.4,60.38,44.61,111.26,104.98,113.66,60.38,2.4,111.26-44.6,113.66-104.98C229.74,56.59,182.74,5.7,122.37,3.31Zm46.18,160.28c-1.36,2.4-4.01,3.6-6.59,3.24-.79-.11-1.58-.37-2.32-.79-14.46-8.23-30.22-13.59-46.84-15.93-16.62-2.34-33.25-1.53-49.42,2.4-3.51.85-7.04-1.3-7.89-4.81-.85-3.51,1.3-7.04,4.81-7.89,17.78-4.32,36.06-5.21,54.32-2.64,18.26,2.57,35.58,8.46,51.49,17.51,3.13,1.79,4.23,5.77,2.45,8.91Zm14.38-28.72c-2.23,4.12-7.39,5.66-11.51,3.43-16.92-9.15-35.24-15.16-54.45-17.86-19.21-2.7-38.47-1.97-57.26,2.16-1.02.22-2.03.26-3.01.12-3.41-.48-6.33-3.02-7.11-6.59-1.01-4.58,1.89-9.11,6.47-10.12,20.77-4.57,42.06-5.38,63.28-2.4,21.21,2.98,41.46,9.62,60.16,19.74,4.13,2.23,5.66,7.38,3.43,11.51Zm15.94-32.38c-2.1,4.04-6.47,6.13-10.73,5.53-1.15-.16-2.28-.52-3.37-1.08-19.7-10.25-40.92-17.02-63.07-20.13-22.15-3.11-44.42-2.45-66.18,1.97-5.66,1.15-11.17-2.51-12.32-8.16-1.15-5.66,2.51-11.17,8.16-12.32,24.1-4.89,48.74-5.62,73.25-2.18,24.51,3.44,47.99,10.94,69.81,22.29,5.12,2.66,7.11,8.97,4.45,14.09Z\"/></svg>";
 const store={get:(k,d)=>{try{const v=localStorage.getItem('sk-'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set:(k,v)=>{try{localStorage.setItem('sk-'+k,JSON.stringify(v));}catch(e){}}};
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800);}
+function setH(el,h){if(el&&el.__h!==h){el.__h=h;el.innerHTML=h;}}
 function cover(img,seed,cls,emoji){return img?`<div class="cv art ${cls||''}"><img src="${esc(img)}" alt="" loading="lazy"></div>`:`<div class="cv ${cls||''}" style="${g(colOf(seed))}">${emoji||'♪'}</div>`;}
 
 // ---------- talking to the app ----------
@@ -488,18 +489,18 @@ function paint(){
   const h=new Date().getHours(),name=S.me&&S.me.display_name?S.me.display_name.split(' ')[0]:'Dev';
   $('greet').textContent=h<5?'Late one, '+name+'.':h<12?'Morning, '+name+'. Let\'s go.':h<18?'Afternoon, '+name+'.':'Evening, '+name+'.';
   $('greetSub').textContent=h>=5&&h<12?'Gym first? Beast Mode is loaded.':'Pick a vibe or carry on where you left off.';
-  $('modes').innerHTML=MODES.map((m,k)=>{const l=listById(m.pl);return `<div class="mode${m.big?' big':''}" data-mode="${k}" style="${g(m.c,120)}"><span class="em ${playing()&&S.from===m.n?(m.m==='chill'?'sway':'bob'):'still'}">${skull(m.m)}</span><b>${esc(m.n)}</b><span>${esc(m.s)}</span><span class="lk">${SPI} ${l?esc(l.n)+' · '+l.count+' songs':'Pick a playlist'}</span><button class="mplay" data-mplay="${k}" aria-label="Play ${esc(m.n)}">${IC.play}</button><button class="chg" data-chg="${k}" aria-label="Change playlist">⇄</button></div>`;}).join('');
+  setH($('modes'),MODES.map((m,k)=>{const l=listById(m.pl);return `<div class="mode${m.big?' big':''}" data-mode="${k}" style="${g(m.c,120)}"><span class="em ${playing()&&S.from===m.n?(m.m==='chill'?'sway':'bob'):'still'}">${skull(m.m)}</span><b>${esc(m.n)}</b><span>${esc(m.s)}</span><span class="lk">${SPI} ${l?esc(l.n)+' · '+l.count+' songs':'Pick a playlist'}</span><button class="mplay" data-mplay="${k}" aria-label="Play ${esc(m.n)}">${IC.play}</button><button class="chg" data-chg="${k}" aria-label="Change playlist">⇄</button></div>`;}).join(''));
   const all=[S.liked].concat(albums(),S.lists).filter(Boolean);
-  $('homeLists').innerHTML=all.length?all.slice(0,12).map(l=>`<div class="tile" data-pl="${esc(l.id)}">${l.liked?`<div class="cv" style="${g(5)}">♥</div>`:l.local?albCover(l):cover(l.img,l.id)}<b>${esc(l.n)}</b><span>${l.count} song${l.count===1?'':'s'}</span></div>`).join(''):'<div class="skel" style="width:100%"></div>';
+  setH($('homeLists'),all.length?all.slice(0,12).map(l=>`<div class="tile" data-pl="${esc(l.id)}">${l.liked?`<div class="cv" style="${g(5)}">♥</div>`:l.local?albCover(l):cover(l.img,l.id)}<b>${esc(l.n)}</b><span>${l.count} song${l.count===1?'':'s'}</span></div>`).join(''):'<div class="skel" style="width:100%"></div>');
   $('stP').textContent=S.lists.length;
   $('recentBox').style.display=S.recent.length?'':'none';
-  $('recentT').innerHTML=S.recent.map((x,k)=>trRow(x,k,'r')).join('');
-  $('allLists').innerHTML=all.length?all.map(l=>`<div class="pl" data-pl="${esc(l.id)}">${l.liked?`<div class="cv" style="${g(5)}">♥</div>`:cover(l.img,l.id)}<div style="flex:1;min-width:0"><b>${esc(l.n)}</b><span>${SPI} ${esc(l.k)} · ${l.count} song${l.count===1?'':'s'}</span></div></div>`).join(''):'<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+  setH($('recentT'),S.recent.map((x,k)=>trRow(x,k,'r')).join(''));
+  setH($('allLists'),all.length?all.map(l=>`<div class="pl" data-pl="${esc(l.id)}">${l.liked?`<div class="cv" style="${g(5)}">♥</div>`:cover(l.img,l.id)}<div style="flex:1;min-width:0"><b>${esc(l.n)}</b><span>${SPI} ${esc(l.k)} · ${l.count} song${l.count===1?'':'s'}</span></div></div>`).join(''):'<div class="skel"></div><div class="skel"></div><div class="skel"></div>');
   const al=albums(),singles=S.ups.filter(u=>!u.album);
   $('albBox').style.display=al.length?'':'none';
-  $('albRow').innerHTML=al.map(l=>`<div class="tile" data-pl="${esc(l.id)}">${albCover(l)}<b>${esc(l.n)}</b><span>${l.count} song${l.count===1?'':'s'}</span></div>`).join('');
+  setH($('albRow'),al.map(l=>`<div class="tile" data-pl="${esc(l.id)}">${albCover(l)}<b>${esc(l.n)}</b><span>${l.count} song${l.count===1?'':'s'}</span></div>`).join(''));
   $('sglH').textContent=al.length?'Singles':'Songs';$('sglBox').style.display=al.length&&!singles.length?'none':'';
-  $('myUps').innerHTML=singles.length?singles.map(u=>trRow({id:u.id,uri:'up:'+u.id,t:u.title,a:u.artist,d:u.dur/1000,img:u.art,up:1},S.ups.indexOf(u),'u')).join(''):'<div class="empty">No uploads yet. Add songs that aren\'t on Spotify.</div>';
+  setH($('myUps'),singles.length?singles.map(u=>trRow({id:u.id,uri:'up:'+u.id,t:u.title,a:u.artist,d:u.dur/1000,img:u.art,up:1},S.ups.indexOf(u),'u')).join(''):'<div class="empty">No uploads yet. Add songs that aren\'t on Spotify.</div>');
   $('stTx').textContent=S.used>=1073741824?(S.used/1073741824).toFixed(2)+' GB':Math.round(S.used/1048576)+' MB';
   stats();
   if(OPEN!=null)paintOne();
@@ -517,9 +518,9 @@ async function openList(id){
   OPEN=id;LAST=document.querySelector('nav button.on').dataset.go;paintOne();showView('vOne');
   if(!l.tr){$('oList').innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';try{await tracksOf(l);}catch(e){toast(e.message==='login'?'Log in to Spotify again.':'Couldn\'t load: '+e.message);}if(OPEN===id)paintOne();}
 }
-function paintOne(){const l=listById(OPEN);if(!l)return;const c=$('oCov');c.outerHTML=l.liked?`<div class="cv pcov" id="oCov" style="${g(5)}">♥</div>`:(l.local?albCover(l,'pcov'):cover(l.img,l.id,'pcov')).replace('class="cv','id="oCov" class="cv');document.querySelector('#vOne .ptype').innerHTML=l.local?'💿 Your album':SPI+' Spotify playlist';document.querySelector('.pbtns a').style.display=l.local?'none':'';$('oEdit').style.display=l.local?'':'none';$('oT').textContent=l.n;
+function paintOne(){const l=listById(OPEN);if(!l)return;const c=$('oCov'),cvh=l.liked?`<div class="cv pcov" id="oCov" style="${g(5)}">♥</div>`:(l.local?albCover(l,'pcov'):cover(l.img,l.id,'pcov')).replace('class="cv','id="oCov" class="cv');if(c.__h!==cvh){const w=document.createElement('div');w.innerHTML=cvh;const nc=w.firstElementChild;nc.__h=cvh;c.replaceWith(nc);}document.querySelector('#vOne .ptype').innerHTML=l.local?'💿 Your album':SPI+' Spotify playlist';document.querySelector('.pbtns a').style.display=l.local?'none':'';$('oEdit').style.display=l.local?'':'none';$('oT').textContent=l.n;
   const mins=Math.round((l.tr||[]).reduce((a,x)=>a+x.d,0)/60);$('oSub').textContent=l.k+' · '+l.count+' songs'+(mins?' · '+(mins>=60?Math.floor(mins/60)+' hr '+(mins%60)+' min':mins+' min'):'');
-  if(l.tr)$('oList').innerHTML=l.tr.length?l.tr.map((x,k)=>trRow(x,k,'l:'+l.id)).join(''):'<div class="empty">This playlist is empty. Add songs in Spotify.</div>';}
+  if(l.tr)setH($('oList'),l.tr.length?l.tr.map((x,k)=>trRow(x,k,'l:'+l.id)).join(''):'<div class="empty">This playlist is empty. Add songs in Spotify.</div>');}
 function setAura(c){document.querySelectorAll('.aura').forEach(a=>{a.children[0].style.background=PAL[c%8][0];a.children[1].style.background=PAL[c%8][1];});}
 function paintPlayer(){
   const c=cur(),has=!!c;
@@ -568,10 +569,10 @@ const HANDLERS={
   token:d=>{const f=waits[d.id];if(f){delete waits[d.id];f(d.token||'');}},
   login:d=>{if(d.ok){hideConnect();toast('Spotify linked');load();}else toast(d.error||'Login failed');},
   remote:d=>{S.remote=!!d.ok;S.remoteErr=d.ok?'':(d.error||'');if(!d.ok){toast(S.remoteErr);paintAlert();}else paintAlert();paintPlayer();},
-  spot:d=>{const was=S.sp&&S.sp.uri;S.sp=d;S.spAt=Date.now();if(d.shuffle!=null&&S.src==='sp')S.shuf=d.shuffle;if(d.repeat!=null&&S.src==='sp')S.rep=d.repeat;if(!d.paused)S.src='sp';if(d.uri&&d.uri!==was&&N)N.liked(d.uri);paint();},
+  spot:d=>{const was=S.sp&&S.sp.uri,big=!S.sp||S.sp.uri!==d.uri||S.sp.paused!==d.paused;S.sp=d;S.spAt=Date.now();if(d.shuffle!=null&&S.src==='sp')S.shuf=d.shuffle;if(d.repeat!=null&&S.src==='sp')S.rep=d.repeat;if(!d.paused)S.src='sp';if(d.uri&&d.uri!==was&&N)N.liked(d.uri);big?paint():paintPlayer();},
   art:d=>{S.art[d.uri]=d.src;paintPlayer();},
   liked:d=>{if(d.on)S.likedNow=d.uri;else if(S.likedNow===d.uri)S.likedNow='';paintPlayer();},
-  local:d=>{S.up=d;S.upAt=Date.now();if(!d.paused&&d.id)S.src='up';S.shuf=d.shuffle;S.rep=d.repeat;paint();},
+  local:d=>{const big=!S.up||S.up.id!==d.id||S.up.paused!==d.paused;S.up=d;S.upAt=Date.now();if(!d.paused&&d.id)S.src='up';S.shuf=d.shuffle;S.rep=d.repeat;big?paint():paintPlayer();},
   viz:d=>{S.viz=d;S.vizAt=Date.now();},
   uploads:d=>{S.ups=d.list||[];S.used=d.used||0;S.arts=d.arts||{};paint();},
   uploading:d=>{const box=$('ups');if(d.done){box.innerHTML='';if(d.added)toast(d.added+(d.added>1?' songs':' song')+' added. Tap to play.');return;}box.innerHTML=`<div class="up"><div class="cv" style="${g(3)}">🎵</div><div class="tx"><b>Adding song ${d.n} of ${d.of}</b><small>Saving to this phone</small><div class="bar"><i style="width:${Math.round((d.n-.5)/d.of*100)}%"></i></div></div></div>`;},
