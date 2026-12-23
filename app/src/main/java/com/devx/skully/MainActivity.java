@@ -39,7 +39,8 @@ public class MainActivity extends Activity {
     private SpotifyLink spot;
     private final Handler main = new Handler(Looper.getMainLooper());
     static final ExecutorService BG = Executors.newCachedThreadPool();
-    private static final int PICK = 41, MIC = 42;
+    private static final int PICK = 41, MIC = 42, PICK_ART = 43;
+    private String artFor = "";
     private boolean pageReady;
 
     @Override protected void onCreate(Bundle b) {
@@ -116,6 +117,16 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == PICK_ART) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            final Uri u = data.getData(); final String album = artFor;
+            BG.execute(() -> {
+                try { Uploads.setArt(this, album, u); send("toast", obj("text", "Album art saved")); }
+                catch (Exception e) { send("toast", obj("text", e.getMessage())); }
+                send("uploads", uploadsJson());
+            });
+            return;
+        }
         if (req != PICK) return;
         if (res != RESULT_OK || data == null) { send("uploading", "{\"done\":true,\"added\":0}"); return; }
         final java.util.List<Uri> us = new java.util.ArrayList<>();
@@ -135,7 +146,7 @@ public class MainActivity extends Activity {
     }
 
     private String uploadsJson() {
-        return obj("list", Uploads.list(this), "used", Uploads.used(this));
+        return obj("list", Uploads.list(this), "used", Uploads.used(this), "arts", Uploads.arts(this));
     }
 
     private long versionCode() {
@@ -218,6 +229,12 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void removeUpload(String id) { LocalPlayer.command(MainActivity.this, "stop", ""); Uploads.remove(MainActivity.this, id); send("uploads", uploadsJson()); }
         @JavascriptInterface public void renameUpload(String id, String t, String a) { Uploads.rename(MainActivity.this, id, t, a); send("uploads", uploadsJson()); }
+        @JavascriptInterface public void setAlbum(String id, String album) { Uploads.setAlbum(MainActivity.this, id, album); send("uploads", uploadsJson()); }
+        @JavascriptInterface public void renameAlbum(String from, String to) { Uploads.renameAlbum(MainActivity.this, from, to); send("uploads", uploadsJson()); }
+        @JavascriptInterface public void clearArt(String album) { Uploads.clearArt(MainActivity.this, album); send("uploads", uploadsJson()); }
+        @JavascriptInterface public void pickArt(String album) {
+            main.post(() -> { artFor = album; startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PICK_ART); });
+        }
         @JavascriptInterface public void localPlay(String idsJson, int index) {
             main.post(() -> { spot.pause(); LocalPlayer.command(MainActivity.this, "play", obj("ids", toArr(idsJson), "index", index)); });
         }

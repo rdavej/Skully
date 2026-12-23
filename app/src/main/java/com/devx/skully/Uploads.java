@@ -107,5 +107,49 @@ final class Uploads {
         } catch (Exception ignored) { }
     }
 
+    /** put a song into an album (last in its order), or take it out with "" */
+    static void setAlbum(Context c, String id, String album) {
+        try {
+            JSONArray a = list(c); int last = 0;
+            for (int i = 0; i < a.length(); i++) { JSONObject j = a.optJSONObject(i); if (album.equals(j.optString("album"))) last = Math.max(last, j.optInt("track")); }
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject j = a.optJSONObject(i);
+                if (id.equals(j.optString("id"))) { j.put("album", album); j.put("track", album.isEmpty() ? 0 : last + 1); }
+            }
+            save(c, a);
+        } catch (Exception ignored) { }
+    }
+
+    static void renameAlbum(Context c, String from, String to) {
+        try {
+            JSONArray a = list(c);
+            for (int i = 0; i < a.length(); i++) { JSONObject j = a.optJSONObject(i); if (from.equals(j.optString("album"))) j.put("album", to); }
+            save(c, a);
+            JSONObject arts = arts(c);
+            if (arts.has(from)) { arts.put(to, arts.get(from)); arts.remove(from); Auth.prefs(c).edit().putString("albumArt", arts.toString()).apply(); }
+        } catch (Exception ignored) { }
+    }
+
+    /** his own album covers: album name -> picture (kept on the phone) */
+    static JSONObject arts(Context c) { try { return new JSONObject(Auth.prefs(c).getString("albumArt", "{}")); } catch (Exception e) { return new JSONObject(); } }
+
+    static void setArt(Context c, String album, Uri u) throws Exception {
+        Bitmap bm;
+        try (InputStream in = c.getContentResolver().openInputStream(u)) { bm = BitmapFactory.decodeStream(in); }
+        if (bm == null) throw new Exception("That picture couldn't be opened.");
+        int s = Math.min(bm.getWidth(), bm.getHeight());
+        Bitmap sq = Bitmap.createBitmap(bm, (bm.getWidth() - s) / 2, (bm.getHeight() - s) / 2, s, s);   // square, from the middle
+        Bitmap out = Bitmap.createScaledBitmap(sq, 640, 640, true);
+        ByteArrayOutputStream o = new ByteArrayOutputStream(); out.compress(Bitmap.CompressFormat.JPEG, 86, o);
+        JSONObject arts = arts(c);
+        arts.put(album, "data:image/jpeg;base64," + Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP));
+        Auth.prefs(c).edit().putString("albumArt", arts.toString()).apply();
+    }
+
+    static void clearArt(Context c, String album) {
+        JSONObject arts = arts(c); arts.remove(album);
+        Auth.prefs(c).edit().putString("albumArt", arts.toString()).apply();
+    }
+
     static long used(Context c) { long t = 0; File[] fs = dir(c).listFiles(); if (fs != null) for (File f : fs) t += f.length(); return t; }
 }
