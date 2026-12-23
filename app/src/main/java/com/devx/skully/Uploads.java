@@ -50,7 +50,8 @@ final class Uploads {
             while ((n = in.read(b)) > 0) { o.write(b, 0, n); size += n; }
         }
         String base = name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : name;
-        String title = base, artist = "Your file", art = "";
+        String title = base, artist = "Your file", art = "", album = "";
+        int track = 0;
         long dur = 0;
         MediaMetadataRetriever r = new MediaMetadataRetriever();
         try {
@@ -62,6 +63,10 @@ final class Uploads {
             else if (base.contains(" - ")) { artist = base.substring(0, base.indexOf(" - ")).trim(); title = base.substring(base.indexOf(" - ") + 3).trim(); }
             if (a != null && !a.trim().isEmpty()) artist = a.trim();
             if (d != null) dur = Long.parseLong(d);
+            String al = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM);
+            if (al != null) album = al.trim();
+            String tn = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER);   // "3" or "3/11"
+            if (tn != null) try { track = Integer.parseInt(tn.split("/")[0].trim()); } catch (Exception ignored) { }
             byte[] pic = r.getEmbeddedPicture();
             if (pic != null) {
                 Bitmap bm = BitmapFactory.decodeByteArray(pic, 0, pic.length);
@@ -74,7 +79,8 @@ final class Uploads {
         } catch (Exception ignored) { } finally { try { r.release(); } catch (Exception ignored) { } }
         if (dur == 0) { f.delete(); throw new Exception(name + " isn't a song this phone can play."); }
         JSONObject j = new JSONObject().put("id", id).put("title", title).put("artist", artist).put("dur", dur)
-                .put("file", f.getName()).put("size", size).put("art", art).put("added", System.currentTimeMillis());
+                .put("file", f.getName()).put("size", size).put("art", art).put("added", System.currentTimeMillis())
+                .put("album", album).put("track", track);
         JSONArray a = list(c); JSONArray n = new JSONArray(); n.put(j);
         for (int i = 0; i < a.length(); i++) n.put(a.get(i));
         save(c, n);

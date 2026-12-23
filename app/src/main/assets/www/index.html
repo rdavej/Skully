@@ -226,6 +226,7 @@ nav button.on::after{content:"";position:absolute;bottom:6px;width:18px;height:3
 .alert{margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(255,79,216,.12);border:1px solid rgba(255,79,216,.35);font-size:13px;display:flex;gap:10px;align-items:center}
 .alert button{margin-left:auto;flex:none;min-height:34px;padding:0 12px;border-radius:17px;border:0;background:#fff;color:#0A0A22;font-weight:700;font-size:12px}
 .skel{height:56px;border-radius:14px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.09),rgba(255,255,255,.04));background-size:200%;animation:flow 1.4s linear infinite;margin:8px 0}
+.phone{overflow:clip}
 
 .skw{position:relative;width:100%;max-height:100%;margin:auto}
 .sksw{position:relative;width:100%;height:100%;display:flex;align-items:center}
@@ -302,7 +303,8 @@ nav button.on::after{content:"";position:absolute;bottom:6px;width:18px;height:3
     <section class="view" id="vUp">
       <div class="hello" style="font-size:26px"><span>My uploads</span></div>
       <div class="sub">Songs that aren't on Spotify: your own mixes, recordings, voice notes.</div>
-      <div id="myUps" style="margin-top:10px"></div>
+      <div id="albBox"><h2>Your albums</h2><div class="row" id="albRow"></div></div>
+      <div id="sglBox"><h2 id="sglH">Songs</h2><div id="myUps"></div></div>
       <div class="drop" style="padding:18px">
         <div class="ring" style="width:72px;height:72px;margin-bottom:10px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div>
         <b style="font-size:17px">Add a song from your phone</b>
@@ -429,7 +431,9 @@ const S={me:null,lists:[],liked:null,recent:[],ups:[],used:0,
   art:{},from:store.get('from','Spotify'),shuf:false,rep:false,remote:null,remoteErr:'',viz:null,vizAt:0};
 const LIKED_ID='liked';
 let MODES=store.get('modes',null)||[{n:'Beast Mode',s:'Heavy day. Loud.',pl:'',c:1,m:'beast',big:1,find:/beast|gym|hype|workout/i},{n:'Chill',s:'Cool down',pl:'',c:4,m:'chill',find:/chill|relax|calm|wind/i},{n:'Love',s:'Your likes',pl:LIKED_ID,c:5,m:'love'},{n:'Night Drive',s:'Windows down',pl:'',c:0,m:'main',big:1,find:/drive|night|car|road/i}];
-const listById=id=>id===LIKED_ID?S.liked:S.lists.find(l=>l.id===id);
+function albums(){const m={};S.ups.forEach(u=>{if(u.album){(m[u.album]=m[u.album]||[]).push(u);}});return Object.keys(m).sort().map(n=>{const us=m[n].slice().sort((a,b)=>(a.track||99)-(b.track||99)||a.added-b.added);return{id:'alb:'+n,n,k:'Album · '+(us[0].artist||'You'),count:us.length,img:(us.find(u=>u.art)||{}).art||'',local:1,ups:us,tr:us.map(u=>({id:u.id,uri:'up:'+u.id,t:u.title,a:u.artist,d:u.dur/1000,img:u.art,up:1}))};});}
+const albCover=(l,cls)=>l.img?cover(l.img,l.id,cls):`<div class="cv ${cls||''}" style="${g(colOf(l.n))}">💿</div>`;
+const listById=id=>id===LIKED_ID?S.liked:String(id).startsWith('alb:')?albums().find(a=>a.id===id):S.lists.find(l=>l.id===id);
 function resolveModes(){
   const used=new Set();
   MODES.forEach(m=>{if(m.pl&&listById(m.pl))used.add(m.pl);});
@@ -481,14 +485,17 @@ function paint(){
   $('greet').textContent=h<5?'Late one, '+name+'.':h<12?'Morning, '+name+'. Let\'s go.':h<18?'Afternoon, '+name+'.':'Evening, '+name+'.';
   $('greetSub').textContent=h>=5&&h<12?'Gym first? Beast Mode is loaded.':'Pick a vibe or carry on where you left off.';
   $('modes').innerHTML=MODES.map((m,k)=>{const l=listById(m.pl);return `<div class="mode${m.big?' big':''}" data-mode="${k}" style="${g(m.c,120)}"><span class="em ${playing()&&S.from===m.n?(m.m==='chill'?'sway':'bob'):'still'}">${skull(m.m)}</span><b>${esc(m.n)}</b><span>${esc(m.s)}</span><span class="lk">${SPI} ${l?esc(l.n)+' · '+l.count+' songs':'Pick a playlist'}</span><button class="chg" data-chg="${k}" aria-label="Change playlist">⇄</button></div>`;}).join('');
-  const all=[S.liked].concat(S.lists).filter(Boolean);
-  $('homeLists').innerHTML=all.length?all.slice(0,12).map(l=>`<div class="tile" data-pl="${esc(l.id)}">${l.liked?`<div class="cv" style="${g(5)}">♥</div>`:cover(l.img,l.id)}<b>${esc(l.n)}</b><span>${l.count} songs</span></div>`).join(''):'<div class="skel" style="width:100%"></div>';
+  const all=[S.liked].concat(albums(),S.lists).filter(Boolean);
+  $('homeLists').innerHTML=all.length?all.slice(0,12).map(l=>`<div class="tile" data-pl="${esc(l.id)}">${l.liked?`<div class="cv" style="${g(5)}">♥</div>`:l.local?albCover(l):cover(l.img,l.id)}<b>${esc(l.n)}</b><span>${l.count} songs</span></div>`).join(''):'<div class="skel" style="width:100%"></div>';
   $('stP').textContent=S.lists.length;
   $('recentBox').style.display=S.recent.length?'':'none';
   $('recentT').innerHTML=S.recent.map((x,k)=>trRow(x,k,'r')).join('');
   $('allLists').innerHTML=all.length?all.map(l=>`<div class="pl" data-pl="${esc(l.id)}">${l.liked?`<div class="cv" style="${g(5)}">♥</div>`:cover(l.img,l.id)}<div style="flex:1;min-width:0"><b>${esc(l.n)}</b><span>${SPI} ${esc(l.k)} · ${l.count} songs</span></div></div>`).join(''):'<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
-  const ut=upTracks();
-  $('myUps').innerHTML=ut.length?ut.map((x,k)=>trRow(x,k,'u')).join(''):'<div class="empty">No uploads yet. Add songs that aren\'t on Spotify.</div>';
+  const al=albums(),singles=S.ups.filter(u=>!u.album);
+  $('albBox').style.display=al.length?'':'none';
+  $('albRow').innerHTML=al.map(l=>`<div class="tile" data-pl="${esc(l.id)}">${albCover(l)}<b>${esc(l.n)}</b><span>${l.count} songs</span></div>`).join('');
+  $('sglH').textContent=al.length?'Singles':'Songs';$('sglBox').style.display=al.length&&!singles.length?'none':'';
+  $('myUps').innerHTML=singles.length?singles.map(u=>trRow({id:u.id,uri:'up:'+u.id,t:u.title,a:u.artist,d:u.dur/1000,img:u.art,up:1},S.ups.indexOf(u),'u')).join(''):'<div class="empty">No uploads yet. Add songs that aren\'t on Spotify.</div>';
   $('stTx').textContent=S.used>=1073741824?(S.used/1073741824).toFixed(2)+' GB':Math.round(S.used/1048576)+' MB';
   stats();
   if(OPEN!=null)paintOne();
@@ -506,7 +513,7 @@ async function openList(id){
   OPEN=id;LAST=document.querySelector('nav button.on').dataset.go;paintOne();showView('vOne');
   if(!l.tr){$('oList').innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';try{await tracksOf(l);}catch(e){toast(e.message==='login'?'Log in to Spotify again.':'Couldn\'t load: '+e.message);}if(OPEN===id)paintOne();}
 }
-function paintOne(){const l=listById(OPEN);if(!l)return;const c=$('oCov');c.outerHTML=l.liked?`<div class="cv pcov" id="oCov" style="${g(5)}">♥</div>`:cover(l.img,l.id,'pcov').replace('class="cv','id="oCov" class="cv');$('oT').textContent=l.n;
+function paintOne(){const l=listById(OPEN);if(!l)return;const c=$('oCov');c.outerHTML=l.liked?`<div class="cv pcov" id="oCov" style="${g(5)}">♥</div>`:(l.local?albCover(l,'pcov'):cover(l.img,l.id,'pcov')).replace('class="cv','id="oCov" class="cv');document.querySelector('#vOne .ptype').innerHTML=l.local?'💿 Your album':SPI+' Spotify playlist';document.querySelector('.pbtns a').style.display=l.local?'none':'';$('oT').textContent=l.n;
   const mins=Math.round((l.tr||[]).reduce((a,x)=>a+x.d,0)/60);$('oSub').textContent=l.k+' · '+l.count+' songs'+(mins?' · '+(mins>=60?Math.floor(mins/60)+' hr '+(mins%60)+' min':mins+' min'):'');
   if(l.tr)$('oList').innerHTML=l.tr.length?l.tr.map((x,k)=>trRow(x,k,'l:'+l.id)).join(''):'<div class="empty">This playlist is empty. Add songs in Spotify.</div>';}
 function setAura(c){document.querySelectorAll('.aura').forEach(a=>{a.children[0].style.background=PAL[c%8][0];a.children[1].style.background=PAL[c%8][1];});}
@@ -537,6 +544,7 @@ function syncRows(){document.querySelectorAll('.trk').forEach(el=>{});}
 // ---------- playing ----------
 async function playList(id,idx,from,shuffle){
   const l=listById(id);if(!l)return;
+  if(l.local){const ids=l.ups.map(u=>u.id);S.shuf=!!shuffle;N&&N.local('shuffle',shuffle?'1':'0');return localPlay(ids,idx==null?0:idx,from||l.n);}
   S.from=from||l.n;store.set('from',S.from);
   if(!S.remote){N&&N.connect();toast('Connecting to Spotify…');}
   if(shuffle!=null&&N){N.shuffle(!!shuffle);}
@@ -603,7 +611,7 @@ function go(v){OPEN=null;showView(VIEW[v]);document.querySelectorAll('nav button
 $('nav').onclick=e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go);};
 function sheet(t,s,html){$('shT').textContent=t;$('shS').textContent=s;$('shL').innerHTML=html;$('sheet').classList.add('on');}
 function closeSheet(){$('sheet').classList.remove('on');}
-function pickFor(k){const m=MODES[k],all=[S.liked].concat(S.lists).filter(Boolean);sheet(m.n,'Which Spotify playlist does this card play?',all.map(l=>`<div class="opt" data-setm="${k}" data-pl="${esc(l.id)}">${l.liked?`<div class="cv" style="${g(5)}">♥</div>`:cover(l.img,l.id)}<div><b>${esc(l.n)}</b><span>${SPI} ${l.count} songs</span></div>${l.id===m.pl?'<span class="tick">✓</span>':''}</div>`).join(''));}
+function pickFor(k){const m=MODES[k],all=[S.liked].concat(albums(),S.lists).filter(Boolean);sheet(m.n,'Which Spotify playlist does this card play?',all.map(l=>`<div class="opt" data-setm="${k}" data-pl="${esc(l.id)}">${l.liked?`<div class="cv" style="${g(5)}">♥</div>`:cover(l.img,l.id)}<div><b>${esc(l.n)}</b><span>${l.local?'💿':SPI} ${l.count} songs</span></div>${l.id===m.pl?'<span class="tick">✓</span>':''}</div>`).join(''));}
 function menu(){sheet('Skully','Version '+(INFO.version||'')+(S.me?' · Spotify: '+esc(S.me.display_name||S.me.id):''),
   `<div class="opt" data-menu="update"><div class="dev">⬆️</div><div><b>Check for an update</b><span>New versions come from the Skully GitHub page</span></div></div>`+
   `<div class="opt" data-menu="spotify"><div class="dev">${SPI}</div><div><b>Open Spotify</b><span>Log in there, or change your speaker</span></div></div>`+
