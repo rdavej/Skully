@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
         spot = new SpotifyLink(this, this::send);
         LocalPlayer.listener = new LocalPlayer.Listener() {
             @Override public void onLocal(String json) { send("local", json); }
+            @Override public void onError(String text) { send("toast", obj("text", text)); }
             @Override public void onViz(float[] l) {
                 StringBuilder sb = new StringBuilder("[");
                 for (int i = 0; i < l.length; i++) { if (i > 0) sb.append(','); sb.append(Math.round(l[i] * 100) / 100f); }

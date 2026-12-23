@@ -544,7 +544,7 @@ function syncRows(){document.querySelectorAll('.trk').forEach(el=>{});}
 // ---------- playing ----------
 async function playList(id,idx,from,shuffle){
   const l=listById(id);if(!l)return;
-  if(l.local){const ids=l.ups.map(u=>u.id);S.shuf=!!shuffle;N&&N.local('shuffle',shuffle?'1':'0');return localPlay(ids,idx==null?0:idx,from||l.n);}
+  if(l.local){const ids=l.ups.map(u=>u.id);if(!!shuffle!==!!S.shufUp){S.shufUp=!!shuffle;N&&N.local('shuffle',shuffle?'1':'0');}return localPlay(ids,idx==null?0:idx,from||l.n);}
   S.from=from||l.n;store.set('from',S.from);
   if(!S.remote){N&&N.connect();toast('Connecting to Spotify…');}
   if(shuffle!=null&&N){N.shuffle(!!shuffle);}

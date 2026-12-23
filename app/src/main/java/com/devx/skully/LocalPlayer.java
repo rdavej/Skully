@@ -31,7 +31,7 @@ import java.io.File;
 
 /** Plays his own uploaded songs, with the screen off too: lock screen and earbud controls, and the live visualiser. */
 public class LocalPlayer extends Service {
-    interface Listener { void onLocal(String json); void onViz(float[] levels); }
+    interface Listener { void onLocal(String json); void onViz(float[] levels); void onError(String text); }
     static Listener listener;
     static LocalPlayer self;
 
@@ -98,16 +98,21 @@ public class LocalPlayer extends Service {
         index = i;
         JSONObject s = current();
         if (s == null) { stopAll(); return; }
+        File f = new File(Uploads.dir(this), s.optString("file"));
         try {
+            if (!f.exists() || f.length() == 0) throw new Exception("the file is missing on this phone. Delete it and add it again.");
             mp = new MediaPlayer();
             mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
-            mp.setDataSource(new File(Uploads.dir(this), s.optString("file")).getAbsolutePath());
+            // open the file ourselves and hand the player the open file (works where a path can be refused)
+            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { mp.setDataSource(in.getFD()); }
             mp.setOnCompletionListener(m -> { if (repeat) { mp.seekTo(0); mp.start(); report(); } else skip(1); });
+            mp.setOnErrorListener((m, what, extra) -> { err(s, "the player stopped (" + what + "/" + extra + ")"); release(); report(); return true; });
             mp.prepare();
-            if (!askFocus()) return;
-            mp.start();
-            visualiser();
-        } catch (Exception e) { release(); }
+            if (!askFocus()) { err(s, "another app is holding the sound. Try again."); }
+            else mp.start();
+        } catch (Exception e) { err(s, e.getMessage()); release(); }
+        // the visualiser never stops a song from playing
+        if (mp != null) try { visualiser(); } catch (Throwable t) { viz = null; }
         meta(s); report(); tick();
     }
 
@@ -116,6 +121,10 @@ public class LocalPlayer extends Service {
                 .setOnAudioFocusChangeListener(ch -> { if (ch == AudioManager.AUDIOFOCUS_LOSS || ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause(); })
                 .build();
         return am.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+    }
+
+    private void err(JSONObject s, String why) {
+        if (listener != null) listener.onError("Couldn't play " + s.optString("title") + ": " + (why == null ? "unknown error" : why));
     }
 
     void pause() { if (mp != null && mp.isPlaying()) mp.pause(); report(); }
