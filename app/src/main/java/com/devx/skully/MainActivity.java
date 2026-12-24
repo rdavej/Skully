@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     private final SpotifyLink.Out toPage = this::send;
     private final Handler main = new Handler(Looper.getMainLooper());
     static final ExecutorService BG = Executors.newCachedThreadPool();
-    private static final int PICK = 41, MIC = 42, PICK_ART = 43, NOTIF = 44;
+    private static final int PICK = 41, MIC = 42, PICK_ART = 43, NOTIF = 44, TALK = 45;
     private String artFor = "";
     private boolean pageReady;
 
@@ -101,6 +101,16 @@ public class MainActivity extends Activity {
     private void handle(Intent i) {
         Uri u = i == null ? null : i.getData();
         if (u == null || !"skully".equals(u.getScheme())) return;
+        if ("atlas".equals(u.getHost())) {   // Atlas's connect page hands over its one-time code
+            final String code = u.getQueryParameter("code");
+            i.setData(null);
+            if (code == null || code.isEmpty()) return;
+            BG.execute(() -> {
+                try { Atlas.join(this, code); send("atlasLink", obj("ok", true)); }
+                catch (Exception e) { send("atlasLink", obj("ok", false, "error", e.getMessage())); }
+            });
+            return;
+        }
         BG.execute(() -> {
             try { Auth.finish(this, u); send("login", "{\"ok\":true}"); main.post(spot::connect); }
             catch (Exception e) { send("login", obj("ok", false, "error", e.getMessage())); }
@@ -123,6 +133,11 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == TALK) {
+            java.util.List<String> said = res == RESULT_OK && data != null ? data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS) : null;
+            send("said", obj("text", said == null || said.isEmpty() ? "" : said.get(0)));
+            return;
+        }
         if (req == PICK_ART) {
             if (res != RESULT_OK || data == null || data.getData() == null) return;
             final Uri u = data.getData(); final String album = artFor;
@@ -228,6 +243,32 @@ public class MainActivity extends Activity {
             main.post(() -> {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage("com.spotify.music")); }
                 catch (Exception e) { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com"))); }
+            });
+        }
+        // ---- mini Atlas ----
+        @JavascriptInterface public boolean atlasLinked() { return Atlas.linked(MainActivity.this); }
+        @JavascriptInterface public void atlasConnect() { main.post(() -> { try { startActivity(Atlas.connect()); } catch (Exception e) { send("toast", obj("text", "Couldn't open your browser.")); } }); }
+        @JavascriptInterface public void atlasUnlink() { Atlas.unlink(MainActivity.this); }
+        @JavascriptInterface public void atlasUnlock(String pin) {
+            BG.execute(() -> {
+                try { Atlas.unlock(MainActivity.this, pin); send("atlasLink", obj("ok", true)); }
+                catch (Exception e) { send("atlasLink", obj("ok", false, "pin", Atlas.linked(MainActivity.this), "error", e.getMessage())); }
+            });
+        }
+        @JavascriptInterface public void atlas(String id, String what, String body) {
+            BG.execute(() -> {
+                try { send("atlas", obj("id", id, "data", Atlas.ask(MainActivity.this, what, body))); }
+                catch (Atlas.Fail e) { send("atlas", obj("id", id, "status", e.status, "error", e.getMessage())); }
+                catch (Exception e) { send("atlas", obj("id", id, "status", -1, "error", "Something went wrong. Try again.")); }
+            });
+        }
+        /** the phone's own speech box; the words go into Atlas's chat */
+        @JavascriptInterface public void talk() {
+            main.post(() -> {
+                try { startActivityForResult(new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Tell Atlas how you're feeling"), TALK); }
+                catch (Exception e) { send("toast", obj("text", "This phone has no speech box. Type it instead.")); }
             });
         }
         // ---- his own songs ----
