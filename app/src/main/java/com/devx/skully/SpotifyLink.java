@@ -42,6 +42,7 @@ final class SpotifyLink {
     private SpotifyLink(Context c) { ctx = c.getApplicationContext(); card.spotify = true; }
 
     void attach(Out o) { screen = o; lastImage = ""; }
+    boolean onScreen() { return screen != null; }
     void detach(Out o) { if (screen == o) screen = null; }
 
     /** the card with the song's position as of now */

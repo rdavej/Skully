@@ -17,6 +17,8 @@ public class SpotifyCard extends Service {
     private static boolean wanted;
     private static final int ID = 8;
     private final Handler h = new Handler(Looper.getMainLooper());
+    private Goodbye bye;
+    private int over;   // checks since the song should have ended
 
     /** Spotify told us something new */
     static void update(Context c) {
@@ -37,10 +39,17 @@ public class SpotifyCard extends Service {
     static void hide() { if (self != null) self.end(); }
 
     @Override public IBinder onBind(Intent i) { return null; }
-    @Override public void onCreate() { super.onCreate(); self = this; }
-    @Override public void onDestroy() { h.removeCallbacksAndMessages(null); if (self == this) { self = null; wanted = false; } super.onDestroy(); }
+    @Override public void onCreate() { super.onCreate(); self = this; bye = new Goodbye(this, this::leave); }
+    @Override public void onDestroy() { bye.close(); h.removeCallbacksAndMessages(null); if (self == this) { self = null; wanted = false; } super.onDestroy(); }
+
+    /** Skully was swiped away: a paused card goes with it, a playing one stays */
+    @Override public void onTaskRemoved(Intent i) { if (!SpotifyLink.get(this).playing) { leave(); SpotifyLink.get(this).disconnect(); } }
+
+    /** done with the card; with Skully closed there's no need to keep listening to Spotify either */
+    private void leave() { end(); if (!SpotifyLink.get(this).onScreen()) SpotifyLink.get(this).disconnect(); }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
+        if (i != null && "gone".equals(i.getAction())) { leave(); return START_NOT_STICKY; }
         self = this;
         SpotifyLink s = SpotifyLink.get(this);
         show();
@@ -57,18 +66,23 @@ public class SpotifyCard extends Service {
         return START_NOT_STICKY;
     }
 
-    private void end() { h.removeCallbacksAndMessages(null); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); self = null; wanted = false; }
+    private void end() { bye.state(true); h.removeCallbacksAndMessages(null); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); self = null; wanted = false; }
 
     private void show() {
         SpotifyLink s = SpotifyLink.get(this);
         Notification n = s.cardNow().build(this, SpotifyCard.class);
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(ID, n);
         h.removeCallbacksAndMessages(null);
+        bye.state(s.playing);
         if (s.playing) h.postDelayed(this::tick, 2000);
     }
 
     /** moves the song line; rests while the screen is off */
     private void tick() {
+        SpotifyLink s = SpotifyLink.get(this);
+        // Spotify was closed or went quiet without telling us
+        over = s.cardNow().dur > 0 && s.card.pos >= s.card.dur ? over + 1 : 0;
+        if (over > 15) { leave(); return; }
         if (getSystemService(PowerManager.class).isInteractive()) show(); else h.postDelayed(this::tick, 2000);
     }
 }

@@ -18,7 +18,7 @@ import java.util.Scanner;
  * Only his own songs' names are sent. Spotify's rules don't allow its content in an AI, so nothing from Spotify goes through here.
  */
 final class Atlas {
-    static final String HOME = "http://10.0.2.2:8080";
+    static final String HOME = "https://atlas2.poweredbydevx.com";
     static final class Fail extends Exception { final int status; Fail(int s, String m) { super(m); status = s; } }
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("atlas", Context.MODE_PRIVATE); }

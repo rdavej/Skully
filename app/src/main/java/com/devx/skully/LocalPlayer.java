@@ -45,6 +45,10 @@ public class LocalPlayer extends Service {
     private int index = -1;
     private boolean repeat, shuffle;
     private static final String CH = "skully_play";
+    private Goodbye bye;
+    // Android may close a paused player after its card is gone; this lets Play carry on from the same place
+    private static JSONArray keptQueue;
+    private static int keptIndex = -1, keptPos;
     private boolean aside;   // paused, and Spotify has the card
 
     static boolean playing() { try { return self != null && self.mp != null && self.mp.isPlaying(); } catch (Exception e) { return false; } }
@@ -76,9 +80,18 @@ public class LocalPlayer extends Service {
             @Override public void onStop() { stopAll(); }
         });
         session.setActive(true);
+        bye = new Goodbye(this, this::leave);
+        if (keptQueue != null) { queue = keptQueue; index = keptIndex; keptQueue = null; }
     }
 
+    /** Skully was swiped away: a paused card goes with it, a playing one stays */
+    @Override public void onTaskRemoved(Intent i) { if (!playing()) stopAll(); }
+
+    /** paused for a while, or he swiped the card away. With Skully still open the song stays ready in the app. */
+    private void leave() { if (listener == null) stopAll(); else stepAside(); }
+
     @Override public int onStartCommand(Intent i, int flags, int id) {
+        if (i != null && "gone".equals(i.getAction())) { leave(); return START_NOT_STICKY; }
         foreground(true);
         String a = i == null ? "" : String.valueOf(i.getAction()), arg = i == null ? "" : i.getStringExtra("arg");
         try {
@@ -145,7 +158,7 @@ public class LocalPlayer extends Service {
     }
 
     void pause() { if (mp != null && mp.isPlaying()) mp.pause(); report(); }
-    void resume() { if (mp != null && !mp.isPlaying() && askFocus()) { mp.start(); tick(); } else if (mp == null && current() != null) start(index); report(); }
+    void resume() { if (mp != null && !mp.isPlaying() && askFocus()) { mp.start(); tick(); } else if (mp == null && current() != null) { start(index); if (mp != null && keptPos > 0) mp.seekTo(keptPos); } keptPos = 0; report(); }
 
     private void skip(int d) {
         int n = queue.length();
@@ -216,6 +229,7 @@ public class LocalPlayer extends Service {
                         | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS | PlaybackStateCompat.ACTION_SEEK_TO | PlaybackStateCompat.ACTION_STOP)
                 .setState(playing ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED, pos, 1f).build());
         JSONObject s = current();
+        bye.state(playing || s == null || aside);
         if (card) foreground(s != null && !aside);
         if (listener != null) {
             try {
@@ -254,5 +268,8 @@ public class LocalPlayer extends Service {
         return PendingIntent.getService(this, rc, new Intent(this, LocalPlayer.class).setAction(a), PendingIntent.FLAG_IMMUTABLE);
     }
 
-    @Override public void onDestroy() { release(); session.release(); h.removeCallbacksAndMessages(null); self = null; super.onDestroy(); }
+    @Override public void onDestroy() {
+        bye.close();
+        if (index >= 0 && listener != null) { keptQueue = queue; keptIndex = index; try { keptPos = mp == null ? 0 : mp.getCurrentPosition(); } catch (Exception e) { keptPos = 0; } }
+        release(); session.release(); h.removeCallbacksAndMessages(null); self = null; super.onDestroy(); }
 }
