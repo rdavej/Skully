@@ -10,8 +10,8 @@ swipe(){ adb shell input keyevent HOME; sleep 2; x=$(task); adb shell am stack r
 svc(){ adb shell "su 0 am startservice -n $P/.LocalPlayer -a $1" >/dev/null 2>&1; sleep 2; }
 s(){ adb exec-out screencap -p > shots/$1.png; }
 ids(){ adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -oE "id=[0-9]+" | tr '\n' ' ' >> $O; echo >> $O; }
-open 14; $B own; sleep 10; c "own playing, app open" 1; swipe; c "own playing, app closed" 1; svc pause; c "own paused from the card" 1; svc stop; c "own X" 0
-open 10; $B own; sleep 6; svc pause; c "own paused, app open" 1; swipe; c "own paused then app closed" 0
-open 10; $B sp; sleep 5; c "spotify playing" 1; swipe; sleep 3; c "spotify playing, app closed" 1; ids; $B sppause; sleep 3; c "spotify paused from the card" 1; ids
-open 10; $B sp; sleep 4; $B sppause; sleep 2; c "spotify paused, app open" 1; swipe; c "spotify paused then app closed" 0; s 1end
+st(){ adb shell dumpsys media_session | grep -A12 "Skully" | grep -oE "state=[A-Z]+\([0-9]\), position=[0-9]+" | head -1 >> $O; }
+open 14; $B own; sleep 10; c "before" 1; st; swipe; for a in 1 2 3 4 5 6 7 8; do c "own playing, closed, sample $a" 1; ids; st; sleep 1; done
+adb shell cmd statusbar expand-notifications; sleep 3; s 1own; svc pause; for a in 1 2 3; do c "paused, sample $a" 1; sleep 1; done; st
+open 8; $B sp; sleep 5; for a in 1 2 3 4 5; do c "spotify, sample $a" 1; ids; sleep 1; done
 adb logcat -d | grep -A12 -E 'FATAL|DEMO' | tail -40 > shots/log.txt; true
