@@ -4,10 +4,12 @@ adb install -r -g app/build/outputs/apk/debug/app-debug.apk; adb logcat -c
 B="adb shell am broadcast -n $P/.Demo --es m"
 c(){ n=$(adb shell dumpsys notification --noredact | grep -c "NotificationRecord.*pkg=$P"); echo "$1: cards=$n (want $2)" | tee -a $O; }
 open(){ adb shell am start -W -n $P/.MainActivity >/dev/null; sleep ${1:-5}; }
-swipe(){ adb shell input keyevent HOME; sleep 1; adb shell input keyevent APP_SWITCH; sleep 3; adb shell input swipe 540 1300 540 200 200; sleep 4; }
+k=0
+task(){ adb shell dumpsys activity recents | grep -oE "\* Recent #[0-9]+: Task\{[^ ]+ #[0-9]+ [^}]*$P" | grep -oE " #[0-9]+ " | tail -1 | tr -d ' #'; }
+swipe(){ k=$((k+1)); adb shell input keyevent HOME; sleep 2; adb shell input keyevent APP_SWITCH; sleep 4; s sw$k; echo "  task before: $(task)" >> $O; adb shell input swipe 540 1300 540 100 150; sleep 5; echo "  task after: $(task)" >> $O; }
 svc(){ adb shell "su 0 am startservice -n $P/.LocalPlayer -a $1" >/dev/null 2>&1; sleep 2; }
 s(){ adb exec-out screencap -p > shots/$1.png; }
-open 14; $B own; sleep 5; c "own playing, app open" 1
+open 14; $B own; sleep 10; c "own playing, app open" 1
 swipe; c "own playing, app closed" 1
 svc pause; c "own just paused, app closed" 1; sleep 24; c "own paused a while, app closed" 0
 open 10; $B own; sleep 5; svc pause; c "own just paused, app open" 1; swipe; c "own paused then app closed" 0
@@ -15,5 +17,5 @@ open 10; $B own; sleep 5; svc pause; sleep 24; c "own paused a while, app open" 
 open; $B sp; sleep 5; c "spotify playing" 1; swipe; c "spotify playing, app closed" 1
 $B sppause; sleep 2; c "spotify just paused" 1; $B sppause; sleep 23; c "spotify paused a while (2 updates)" 0
 open 8; $B sp; sleep 4; $B sppause; sleep 2; swipe; c "spotify paused then app closed" 0
-open 8; $B sp; sleep 4; $B sppause; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; s 1paused; adb shell input swipe 300 1000 1060 1000 150; sleep 3; s 2swiped; c "spotify paused, card swiped" 0
+open 8; $B sp; sleep 4; $B sppause; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; s 1paused; adb shell input swipe 150 620 1070 620 120; sleep 3; s 2swiped; c "spotify paused, card swiped" 0
 adb logcat -d | grep -A12 -E 'FATAL|DEMO' | tail -40 > shots/log.txt; true
