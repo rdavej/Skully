@@ -60,6 +60,7 @@ final class Card {
         for (RemoteViews v : new RemoteViews[]{big, small}) {
             v.setTextViewText(R.id.title, title);
             v.setTextViewText(R.id.artist, artist);
+            if (spotify) v.setInt(R.id.artist, "setMaxWidth", (int) (74 * c.getResources().getDisplayMetrics().density));   // room for the Spotify logo
             v.setViewVisibility(R.id.splogo, spotify ? View.VISIBLE : View.GONE);
             v.setViewVisibility(R.id.fbox, spotify ? View.GONE : View.VISIBLE);
             v.setViewVisibility(R.id.cover, spotify ? View.VISIBLE : View.GONE);
