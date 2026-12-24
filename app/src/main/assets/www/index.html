@@ -548,8 +548,10 @@ function paintPlayer(){
 function syncRows(){document.querySelectorAll('.trk').forEach(el=>{});}
 
 // ---------- playing ----------
+// the card in the pull-down wears the face of the vibe he's playing
+function setFace(from,id){const m=MODES.find(x=>x.n===from)||(id&&MODES.find(x=>x.pl===id));N&&N.face&&N.face(m?m.m:'main');}
 async function playList(id,idx,from,shuffle){
-  const l=listById(id);if(!l)return;
+  const l=listById(id);if(!l)return;setFace(from,id);
   if(l.local){const ids=l.ups.map(u=>u.id);if(!!shuffle!==!!S.shufUp){S.shufUp=!!shuffle;N&&N.local('shuffle',shuffle?'1':'0');}return localPlay(ids,idx==null?0:idx,from||l.n);}
   S.from=from||l.n;store.set('from',S.from);
   if(!S.remote){N&&N.connect();toast('Connecting to Spotify…');}
@@ -557,7 +559,7 @@ async function playList(id,idx,from,shuffle){
   if(idx==null){N&&N.play(l.uri);}else N&&N.playAt(l.uri,idx);
   S.src='sp';
 }
-function playTrack(t,from){if(t.up){const ids=S.ups.map(u=>u.id);localPlay(ids,ids.indexOf(t.id),from);return;}S.from=from||'Spotify';store.set('from',S.from);S.src='sp';N&&N.play(t.uri);}
+function playTrack(t,from){if(t.up){const ids=S.ups.map(u=>u.id);setFace(from);localPlay(ids,ids.indexOf(t.id),from);return;}setFace(from);S.from=from||'Spotify';store.set('from',S.from);S.src='sp';N&&N.play(t.uri);}
 function localPlay(ids,i,from){S.src='up';S.from=from||'My studio';store.set('from',S.from);if(N){if(!INFO.mic&&!store.get('askedMic',false)){store.set('askedMic',true);N.askMic();}N.localPlay(JSON.stringify(ids),Math.max(0,i));}}
 function toggle(){const c=cur();if(!c){const m=MODES[0];return playList(m.pl,null,m.n);}if(c.up){N&&N.local(c.paused?'resume':'pause','');}else{c.paused?N&&N.resume():N&&N.pause();}}
 function skip(d){const c=cur();if(!c)return;if(c.up)N&&N.local(d>0?'next':'prev','');else d>0?N&&N.next():N&&N.prev();}
@@ -656,7 +658,7 @@ $('main').addEventListener('click',e=>{
   const mp=e.target.closest('[data-mplay]');if(mp){const M=MODES[+mp.dataset.mplay];toast(M.n+' on');return playList(M.pl,null,M.n);}
   const md=e.target.closest('[data-mode]');if(md){const M=MODES[+md.dataset.mode];if(!listById(M.pl))return pickFor(+md.dataset.mode);return openList(M.pl);}
   const tr=e.target.closest('.trk');if(tr){const q=tr.dataset.q,k=+tr.dataset.k;
-    if(q==='u'){const ids=S.ups.map(u=>u.id);return localPlay(ids,k,'My studio');}
+    if(q==='u'){const ids=S.ups.map(u=>u.id);setFace('');return localPlay(ids,k,'My studio');}
     if(q==='s')return playTrack(SRES[k],'Search');
     if(q==='r')return playTrack(S.recent[k],'Recently played');
     if(q.startsWith('l:'))return playList(q.slice(2),k);}

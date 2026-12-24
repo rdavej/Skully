@@ -45,6 +45,13 @@ public class LocalPlayer extends Service {
     private int index = -1;
     private boolean repeat, shuffle;
     private static final String CH = "skully_play";
+    private boolean aside;   // paused, and Spotify has the card
+
+    static boolean playing() { try { return self != null && self.mp != null && self.mp.isPlaying(); } catch (Exception e) { return false; } }
+    /** Spotify is about to play */
+    static void pauseIfOn() { if (playing()) self.pause(); }
+    /** Spotify is playing: its card replaces this one (the song stays ready in the app) */
+    static void stepAside() { if (self != null && !self.aside) { self.aside = true; self.foreground(false); } }
 
     static void command(android.content.Context c, String action, String arg) {
         Intent i = new Intent(c, LocalPlayer.class).setAction(action).putExtra("arg", arg == null ? "" : arg);
@@ -82,7 +89,7 @@ public class LocalPlayer extends Service {
                 case "next": skip(1); break;
                 case "prev": skip(-1); break;
                 case "seek": if (mp != null) { mp.seekTo(Integer.parseInt(arg)); report(); } break;
-                case "shuffle": shuffle = "1".equals(arg); report(); break;
+                case "shuffle": shuffle = "toggle".equals(arg) ? !shuffle : "1".equals(arg); report(); break;
                 case "repeat": repeat = "1".equals(arg); report(); break;
                 case "stop": stopAll(); break;
                 default: break;
@@ -184,9 +191,10 @@ public class LocalPlayer extends Service {
         } catch (Exception e) { viz = null; }
     }
 
+    private int ticks;
     private void tick() {
         h.removeCallbacksAndMessages(null);
-        h.postDelayed(new Runnable() { @Override public void run() { if (mp != null && mp.isPlaying()) { report(); h.postDelayed(this, 1000); } } }, 1000);
+        h.postDelayed(new Runnable() { @Override public void run() { if (mp != null && mp.isPlaying()) { report(false); if (++ticks % 2 == 0 && getSystemService(android.os.PowerManager.class).isInteractive()) foreground(true); h.postDelayed(this, 1000); } } }, 1000);
     }
 
     private void meta(JSONObject s) {
@@ -196,8 +204,11 @@ public class LocalPlayer extends Service {
                 .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, s.optLong("dur")).build());
     }
 
-    private void report() {
+    void report() { report(true); }
+
+    private void report(boolean card) {
         boolean playing = mp != null && mp.isPlaying();
+        if (playing) { if (aside) card = true; aside = false; SpotifyCard.hide(); }
         long pos = 0;
         try { pos = mp == null ? 0 : mp.getCurrentPosition(); } catch (Exception ignored) { }
         session.setPlaybackState(new PlaybackStateCompat.Builder()
@@ -205,7 +216,7 @@ public class LocalPlayer extends Service {
                         | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS | PlaybackStateCompat.ACTION_SEEK_TO | PlaybackStateCompat.ACTION_STOP)
                 .setState(playing ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED, pos, 1f).build());
         JSONObject s = current();
-        if (s != null) foreground(true);
+        if (card) foreground(s != null && !aside);
         if (listener != null) {
             try {
                 listener.onLocal(new JSONObject().put("id", s == null ? "" : s.optString("id")).put("pos", pos)
@@ -228,6 +239,14 @@ public class LocalPlayer extends Service {
                 .addAction(android.R.drawable.ic_media_next, "Next", act("next", 3))
                 .setStyle(new androidx.media.app.NotificationCompat.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
         Notification n = b.build();
+        // Skully's own card. (Without notification permission Android only shows its plain player, so that one stays as the fallback.)
+        if (s != null && Card.allowed(this)) {
+            Card k = new Card();
+            k.title = s.optString("title"); k.artist = s.optString("artist") + (s.optString("album").isEmpty() ? "" : " · " + s.optString("album"));
+            k.playing = playing; k.shuffle = shuffle; k.dur = s.optLong("dur");
+            try { k.pos = mp == null ? 0 : mp.getCurrentPosition(); } catch (Exception ignored) { }
+            n = k.build(this, LocalPlayer.class);
+        }
         if (Build.VERSION.SDK_INT >= 29) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(7, n);
     }
 

@@ -37,5 +37,7 @@
             </intent-filter>
         </activity>
         <service android:name=".LocalPlayer" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <!-- Skully's card while Spotify plays -->
+        <service android:name=".SpotifyCard" android:exported="false" android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>

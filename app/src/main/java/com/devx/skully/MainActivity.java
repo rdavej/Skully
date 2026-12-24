@@ -37,9 +37,10 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private WebView web;
     private SpotifyLink spot;
+    private final SpotifyLink.Out toPage = this::send;
     private final Handler main = new Handler(Looper.getMainLooper());
     static final ExecutorService BG = Executors.newCachedThreadPool();
-    private static final int PICK = 41, MIC = 42, PICK_ART = 43;
+    private static final int PICK = 41, MIC = 42, PICK_ART = 43, NOTIF = 44;
     private String artFor = "";
     private boolean pageReady;
 
@@ -66,10 +67,11 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Intent.ACTION_VIEW, u));   // Spotify links, GitHub, etc. open outside
                 return true;
             }
-            @Override public void onPageFinished(WebView v, String url) { pageReady = true; }
+            @Override public void onPageFinished(WebView v, String url) { pageReady = true; if (LocalPlayer.self != null) LocalPlayer.self.report(); }
         });
         web.addJavascriptInterface(new Bridge(), "Native");
-        spot = new SpotifyLink(this, this::send);
+        spot = SpotifyLink.get(this);
+        spot.attach(toPage);
         LocalPlayer.listener = new LocalPlayer.Listener() {
             @Override public void onLocal(String json) { send("local", json); }
             @Override public void onError(String text) { send("toast", obj("text", text)); }
@@ -82,13 +84,16 @@ public class MainActivity extends Activity {
         web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
         handle(getIntent());
         checkUpdate(false);
+        // the card in the pull-down needs this; Android asks once
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIF);
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handle(i); }
 
     @Override protected void onResume() { super.onResume(); if (Auth.loggedIn(this)) spot.connect(); }
 
-    @Override protected void onDestroy() { spot.disconnect(); LocalPlayer.listener = null; super.onDestroy(); }
+    @Override protected void onDestroy() { spot.detach(toPage); LocalPlayer.listener = null; web = null; super.onDestroy(); }   // the Spotify link stays: the card still needs it
 
     @Override public void onBackPressed() { send("back", "{}"); }
 
@@ -190,6 +195,7 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int req, String[] p, int[] g) {
         super.onRequestPermissionsResult(req, p, g);
+        if (req == NOTIF && (g.length == 0 || g[0] != PackageManager.PERMISSION_GRANTED)) send("toast", obj("text", "Skully's top bar card needs notifications on. You can turn them on in your phone's settings."));
         if (req == MIC) send("mic", obj("ok", g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED));
     }
 
@@ -205,8 +211,10 @@ public class MainActivity extends Activity {
         /** the page asks for a token; it arrives as the "token" event (refreshed off the main thread if needed) */
         @JavascriptInterface public void token(String reqId) { BG.execute(() -> send("token", obj("id", reqId, "token", Auth.token(MainActivity.this)))); }
         @JavascriptInterface public void connect() { main.post(spot::connect); }
-        @JavascriptInterface public void play(String uri) { main.post(() -> { LocalPlayer.command(MainActivity.this, "pause", ""); spot.play(uri); }); }
-        @JavascriptInterface public void playAt(String ctx, int i) { main.post(() -> { LocalPlayer.command(MainActivity.this, "pause", ""); spot.playAt(ctx, i); }); }
+        @JavascriptInterface public void play(String uri) { main.post(() -> { LocalPlayer.pauseIfOn(); spot.play(uri); }); }
+        @JavascriptInterface public void playAt(String ctx, int i) { main.post(() -> { LocalPlayer.pauseIfOn(); spot.playAt(ctx, i); }); }
+        /** the vibe picks Skully's face on the card */
+        @JavascriptInterface public void face(String f) { Card.setFace(MainActivity.this, f); }
         @JavascriptInterface public void pause() { main.post(spot::pause); }
         @JavascriptInterface public void resume() { main.post(spot::resume); }
         @JavascriptInterface public void next() { main.post(spot::next); }
