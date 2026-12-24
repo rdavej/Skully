@@ -256,6 +256,8 @@ nav button.on::after{content:"";position:absolute;bottom:6px;width:18px;height:3
 .paused .bob .skhead,.paused .skw *{animation-play-state:paused}
 .still .skhead,.still .skw *{animation:none!important}
 .still .skglow{opacity:0}.still .skflare{opacity:1}
+/* the glow fades out at its edges (it showed as a pale square around the eye) */
+.skw .skglow,.skw .skflare{-webkit-mask-image:radial-gradient(closest-side,#000 45%,transparent);mask-image:radial-gradient(closest-side,#000 45%,transparent)}
 /* mini Atlas */
 .brand{min-width:0}.brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.6px!important;font-size:10.5px!important}
 .aorb{--a1:#3DE0FF;--a2:#9B7BFF;position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:var(--s,46px);height:var(--s,46px)}
@@ -741,7 +743,7 @@ const AT={pick:null,not:[],mood:'',talk:[],labels:null,all:[],busy:false,wait:{}
 const nz=x=>{try{return String(x).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();}catch(e){return String(x).toLowerCase();}};
 const atAsk=(what,body)=>new Promise((ok,no)=>{if(!N||!N.atlas)return no({status:-1,error:'Open Skully on your phone to talk to Atlas.'});const id='a'+(++AT.n);AT.wait[id]=[ok,no];N.atlas(id,what,JSON.stringify(body||{}));setTimeout(()=>{if(AT.wait[id]){delete AT.wait[id];no({status:0,error:'That took too long. Try again.'});}},60000);});
 HANDLERS.atlas=d=>{const w=AT.wait[d.id];if(!w)return;delete AT.wait[d.id];d.error?w[1](d):w[0](d.data);};
-HANDLERS.atlasLink=d=>{if(d.ok){$('at').classList.add('on');atReady();}else if(d.pin){atPin(d.error);}else{toast(d.error||'Couldn\'t connect to Atlas');if($('at').classList.contains('on'))atConnect();}};
+HANDLERS.atlasLink=d=>{if(d.ok){hideConnect();$('at').classList.add('on');atReady();}else if(d.pin){atPin(d.error);}else{toast(d.error||'Couldn\'t connect to Atlas');if($('at').classList.contains('on'))atConnect();}};
 HANDLERS.said=d=>{if(d.text)say(d.text);};
 {const back=HANDLERS.back;HANDLERS.back=()=>{if($('at').classList.contains('on')&&!$('sheet').classList.contains('on')&&!$('np').classList.contains('on'))return closeAt();back();};}
 const add=h=>{const d=document.createElement('div');d.innerHTML=h;const e=d.firstElementChild,l=$('log');l.appendChild(e);while(l.children.length>80)l.firstElementChild.remove();l.scrollTop=1e6;return e;};
