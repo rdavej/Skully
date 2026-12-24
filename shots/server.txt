@@ -1,0 +1,41 @@
+before: cards=1 (want 1)
+state=PLAYING(3), position=7729
+  task 8 -> []
+own playing, closed, sample 1: cards=1 (want 1)
+id=7 
+state=PLAYING(3), position=13796
+own playing, closed, sample 2: cards=1 (want 1)
+id=7 
+state=PLAYING(3), position=15846
+own playing, closed, sample 3: cards=1 (want 1)
+id=7 
+state=PLAYING(3), position=16860
+own playing, closed, sample 4: cards=2 (want 1)
+id=7 
+state=PLAYING(3), position=17864
+own playing, closed, sample 5: cards=1 (want 1)
+id=7 
+state=PLAYING(3), position=18880
+own playing, closed, sample 6: cards=1 (want 1)
+id=7 
+state=PLAYING(3), position=19917
+own playing, closed, sample 7: cards=2 (want 1)
+id=7 
+state=PLAYING(3), position=21946
+own playing, closed, sample 8: cards=1 (want 1)
+id=7 
+state=PLAYING(3), position=23319
+paused, sample 1: cards=1 (want 1)
+paused, sample 2: cards=1 (want 1)
+paused, sample 3: cards=1 (want 1)
+state=PAUSED(2), position=30251
+spotify, sample 1: cards=1 (want 1)
+id=8 id=8 
+spotify, sample 2: cards=1 (want 1)
+id=8 
+spotify, sample 3: cards=1 (want 1)
+id=8 
+spotify, sample 4: cards=1 (want 1)
+id=8 
+spotify, sample 5: cards=1 (want 1)
+id=8 
