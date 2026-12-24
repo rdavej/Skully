@@ -87,7 +87,7 @@ final class Card {
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE);
         return new NotificationCompat.Builder(c, CH)
                 .setSmallIcon(R.drawable.ic_note).setContentIntent(open).setOnlyAlertOnce(true).setOngoing(playing).setShowWhen(false)
-                .setDeleteIntent(playing ? null : act(c, svc, "gone", 16))   // paused: he can swipe it away, and it stays away
+                .setDeleteIntent(playing ? null : act(c, svc, "gone", 16))   // if his phone lets him swipe a paused card away, it stays away
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setCategory(NotificationCompat.CATEGORY_TRANSPORT)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .setColor(0xFF17103F).setColorized(true)
