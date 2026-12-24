@@ -7,8 +7,8 @@ adb shell am start -W -n $P/.MainActivity; sleep 14
 adb shell am broadcast -n $P/.Demo --es m own; sleep 4
 adb shell am start -a android.intent.action.VIEW -d "'skully://atlas?code=bad'" $P; sleep 3; s 1bad
 adb shell am start -a android.intent.action.VIEW -d "'skully://atlas?code=good'" $P; sleep 4; s 2linked
-adb shell input tap 200 2160; sleep 4; s 3a
-adb shell input tap 300 2160; sleep 4; s 3b
+adb shell input tap 300 1985; sleep 5; s 3chip
+adb shell input tap 330 1840; sleep 4; s 3play
 adb shell input text "tired"; adb shell input keyevent 66; sleep 5; s 4said
 adb logcat -d | grep -E 'AndroidRuntime|DEMO|chromium|FATAL' | tail -60 > shots/log.txt; adb shell dumpsys notification >/dev/null
 echo x > shots/notif.txt; true
