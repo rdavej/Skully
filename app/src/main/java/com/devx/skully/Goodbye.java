@@ -10,7 +10,7 @@ import android.os.SystemClock;
 
 /** Takes Skully's card down once the music has been paused for a while. A sleeping phone stops timers, so it also looks at the clock when the screen comes on. */
 final class Goodbye {
-    static final long AFTER = 20000;
+    static final long AFTER = 5 * 60000;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Context ctx;
     private final Runnable leave;
