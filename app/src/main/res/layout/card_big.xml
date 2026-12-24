@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/panel_main" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="8dp" android:paddingBottom="5dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="72dp" android:gravity="center_vertical" android:orientation="horizontal">
+<FrameLayout android:id="@+id/fbox" android:layout_width="84dp" android:layout_height="72dp" android:visibility="visible">
+<ViewFlipper android:id="@+id/fflip" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="140">
+<ImageView android:id="@+id/f0" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/f1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/f2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/f3" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/f4" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/f5" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/f6" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/f7" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+</ViewFlipper>
+<ImageView android:id="@+id/fsleep" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/sk_sleep" android:visibility="gone"/>
+</FrameLayout>
+<ImageView android:id="@+id/cover" android:layout_width="70dp" android:layout_height="70dp" android:scaleType="fitCenter" android:background="@drawable/c_nocover" android:contentDescription="Album cover" android:visibility="gone"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp" android:layout_marginEnd="6dp" android:orientation="vertical">
+<TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFFFF" android:textSize="16dp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center_vertical" android:orientation="horizontal">
+<TextView android:id="@+id/artist" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="#FFC3C9EA" android:textSize="13dp" android:maxLines="1" android:ellipsize="end"/>
+<ImageView android:id="@+id/splogo" android:layout_width="61dp" android:layout_height="17dp" android:layout_marginStart="7dp" android:scaleType="fitStart" android:src="@drawable/spotify_full_white" android:contentDescription="Spotify" android:visibility="gone"/>
+</LinearLayout></LinearLayout>
+<FrameLayout android:id="@+id/mbox" android:layout_width="54dp" android:layout_height="46dp" android:visibility="gone">
+<ViewFlipper android:id="@+id/mflip" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="140">
+<ImageView android:id="@+id/m0" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/m1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/m2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/m3" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/m4" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/m5" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/m6" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+<ImageView android:id="@+id/m7" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+</ViewFlipper>
+<ImageView android:id="@+id/msleep" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/sk_sleep" android:visibility="gone"/>
+</FrameLayout>
+</LinearLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="20dp" android:layout_marginTop="4dp">
+<ProgressBar android:id="@+id/bar_main" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="20dp" android:minHeight="20dp" android:maxHeight="20dp" android:progressDrawable="@drawable/wave_main" android:visibility="gone"/>
+<ProgressBar android:id="@+id/bar_chill" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="20dp" android:minHeight="20dp" android:maxHeight="20dp" android:progressDrawable="@drawable/wave_chill" android:visibility="gone"/>
+<ProgressBar android:id="@+id/bar_love" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="20dp" android:minHeight="20dp" android:maxHeight="20dp" android:progressDrawable="@drawable/wave_love" android:visibility="gone"/>
+<ProgressBar android:id="@+id/bar_beast" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="20dp" android:minHeight="20dp" android:maxHeight="20dp" android:progressDrawable="@drawable/wave_beast" android:visibility="gone"/>
+</FrameLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="16dp" android:orientation="horizontal">
+<Chronometer android:id="@+id/pos" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="#FFB4BBD8" android:textSize="11dp"/>
+<TextView android:id="@+id/dur" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFB4BBD8" android:textSize="11dp"/>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
+<ImageView android:id="@+id/shuf" android:layout_width="44dp" android:layout_height="44dp" android:padding="11dp" android:src="@drawable/c_shuffle" android:contentDescription="Shuffle" />
+<FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+<ImageView android:id="@+id/prev" android:layout_width="44dp" android:layout_height="44dp" android:padding="9dp" android:src="@drawable/c_prev" android:contentDescription="Previous" />
+<FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+<ImageView android:id="@+id/pp" android:layout_width="48dp" android:layout_height="48dp" android:padding="11dp" android:src="@drawable/c_pause" android:contentDescription="Play or pause" android:background="@drawable/big_main"/>
+<FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+<ImageView android:id="@+id/next" android:layout_width="44dp" android:layout_height="44dp" android:padding="9dp" android:src="@drawable/c_next" android:contentDescription="Next" />
+<FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+<ImageView android:id="@+id/close" android:layout_width="44dp" android:layout_height="44dp" android:padding="11dp" android:src="@drawable/c_close" android:contentDescription="Close" />
+</LinearLayout>
+</LinearLayout>
